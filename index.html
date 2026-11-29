@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Break-Even Analysis Tool</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Inter', system-ui, sans-serif; }
+  canvas { max-width: 100%; }
+  @media print { .no-print { display: none !important; } }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div class="max-w-5xl mx-auto px-4 py-6">
+  <h1 class="text-3xl font-bold text-gray-900 mb-1">Break-Even Analysis Tool</h1>
+  <p class="text-gray-500 text-sm mb-6">Calculate break-even point and explore what-if scenarios</p>
+
+  <!-- Currency & Scenario -->
+  <div class="flex flex-wrap gap-3 mb-5 no-print">
+    <label class="flex items-center gap-2 text-sm text-gray-600">Currency:
+      <select id="currency" class="border rounded-lg px-3 py-1.5" aria-label="Currency">
+        <option value="$">$ USD</option>
+        <option value="¥">¥ JPY</option>
+        <option value="€">€ EUR</option>
+        <option value="£">£ GBP</option>
+      </select>
+    </label>
+    <select id="scenarioSelect" class="border rounded-lg px-3 py-1.5 text-sm" aria-label="Select scenario"></select>
+    <button id="newScenarioBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ New Scenario</button>
+    <button id="saveScenarioBtn" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Save</button>
+    <button id="exportBtn" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm no-print" aria-label="Print/Export">Print</button>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+    <!-- Inputs -->
+    <div class="bg-white rounded-xl shadow p-5">
+      <h2 class="text-base font-semibold text-gray-800 mb-4">Inputs</h2>
+
+      <div class="mb-4">
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-sm font-medium text-gray-700">Fixed Costs</label>
+          <button id="addFixedBtn" class="bg-blue-100 text-blue-700 hover:bg-blue-200 px-2 py-0.5 rounded text-xs" aria-label="Add fixed cost">+ Add</button>
+        </div>
+        <div id="fixedCostsList" class="space-y-2 mb-2"></div>
+        <div class="font-semibold text-sm text-blue-700">Total: <span id="totalFixed">0</span></div>
+      </div>
+
+      <div class="space-y-3">
+        <label class="block text-sm">
+          <span class="font-medium text-gray-700">Variable Cost per Unit</span>
+          <input type="number" id="varCost" class="mt-1 w-full border rounded-lg px-3 py-2 text-sm" value="20" min="0" aria-label="Variable cost per unit">
+        </label>
+        <label class="block text-sm">
+          <span class="font-medium text-gray-700">Selling Price per Unit</span>
+          <input type="number" id="sellPrice" class="mt-1 w-full border rounded-lg px-3 py-2 text-sm" value="50" min="0" aria-label="Selling price per unit">
+        </label>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div class="bg-white rounded-xl shadow p-5">
+      <h2 class="text-base font-semibold text-gray-800 mb-4">Results</h2>
+      <div id="results" class="space-y-3"></div>
+
+      <div class="mt-4 pt-4 border-t">
+        <h3 class="text-sm font-semibold text-gray-700 mb-3">Target Profit Calculator</h3>
+        <label class="flex items-center gap-2 text-sm text-gray-600">
+          Target profit: <span id="currSym">$</span>
+          <input type="number" id="targetProfit" class="border rounded px-2 py-1 w-28" value="10000" min="0" aria-label="Target profit amount">
+        </label>
+        <div class="mt-2 text-sm text-gray-700" id="targetResult"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- What-if Slider -->
+  <div class="bg-white rounded-xl shadow p-5 mb-6">
+    <h2 class="text-base font-semibold text-gray-800 mb-4">What-If: Price Change</h2>
+    <div class="flex items-center gap-4 mb-3">
+      <label class="text-sm text-gray-600">Price change: <span id="priceChangeVal">0</span>%</label>
+      <input type="range" id="priceChangeSlider" min="-50" max="50" value="0" class="flex-1" aria-label="Price change percentage">
+    </div>
+    <div id="whatIfResult" class="text-sm text-gray-700"></div>
+  </div>
+
+  <!-- Chart -->
+  <div class="bg-white rounded-xl shadow p-5 mb-6">
+    <h2 class="text-base font-semibold text-gray-800 mb-4">Break-Even Chart</h2>
+    <canvas id="beChart" width="800" height="380" aria-label="Break-even chart"></canvas>
+    <div class="flex gap-4 mt-3 text-xs text-gray-500 flex-wrap">
+      <span class="flex items-center gap-1"><span class="inline-block w-6 h-0.5 bg-blue-500"></span>Revenue</span>
+      <span class="flex items-center gap-1"><span class="inline-block w-6 h-0.5 bg-red-500"></span>Total Cost</span>
+      <span class="flex items-center gap-1"><span class="inline-block w-6 h-0.5 bg-orange-400 border-dashed border-t-2"></span>Fixed Cost</span>
+    </div>
+  </div>
+
+  <!-- Multiple Products -->
+  <div class="bg-white rounded-xl shadow p-5">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-base font-semibold text-gray-800">Multiple Product Lines (up to 5)</h2>
+      <button id="addProductBtn" class="bg-indigo-100 text-indigo-700 hover:bg-indigo-200 px-3 py-1 rounded text-sm" aria-label="Add product line">+ Product</button>
+    </div>
+    <div id="productLines" class="overflow-x-auto">
+      <table class="w-full text-sm border-collapse">
+        <thead><tr class="bg-gray-100 text-gray-600">
+          <th class="p-2 border text-left">Product</th>
+          <th class="p-2 border text-right">Fixed</th>
+          <th class="p-2 border text-right">Var/unit</th>
+          <th class="p-2 border text-right">Price</th>
+          <th class="p-2 border text-right">CM</th>
+          <th class="p-2 border text-right">BEP (units)</th>
+          <th class="p-2 border text-right">BEP (rev)</th>
+          <th class="p-2 border"></th>
+        </tr></thead>
+        <tbody id="productTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let curr = '$';
+const fmt = n => curr + Math.round(n).toLocaleString();
+const fmtD = n => curr + n.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+let scenarios = JSON.parse(localStorage.getItem('bep-scenarios') || 'null') || [
+  { name:'Scenario 1', fixedCosts:[{name:'Rent',amount:5000},{name:'Salaries',amount:10000},{name:'Insurance',amount:1000}], varCost:20, sellPrice:50 }
+];
+let activeIdx=0;
+let products = JSON.parse(localStorage.getItem('bep-products') || '[]');
+if (!products.length) products=[{name:'Product A',fixed:16000,var:20,price:50}];
+
+function getScenario() { return scenarios[activeIdx]; }
+function totalFixed(sc) { return (sc||getScenario()).fixedCosts.reduce((s,c)=>s+(+c.amount||0),0); }
+
+function calc(sc, priceOverride) {
+  sc=sc||getScenario();
+  const vc=+sc.varCost||0, sp=+(priceOverride||sc.sellPrice)||0, fc=totalFixed(sc);
+  const cm=sp-vc, cmr=sp>0?cm/sp:0;
+  const bepUnits=cm>0?fc/cm:Infinity, bepRev=cm>0?fc/cmr:Infinity;
+  return {vc,sp,fc,cm,cmr,bepUnits,bepRev};
+}
+
+function render() {
+  const sc = getScenario();
+  curr = document.getElementById('currency').value;
+  document.getElementById('varCost').value = sc.varCost;
+  document.getElementById('sellPrice').value = sc.sellPrice;
+
+  // Fixed costs list
+  const list = document.getElementById('fixedCostsList');
+  list.innerHTML = sc.fixedCosts.map((c,i) => `
+    <div class="flex items-center gap-2">
+      <input class="fixed-name flex-1 border-b text-sm bg-transparent focus:outline-none focus:border-indigo-400" value="${escapeHtml(c.name)}" data-idx="${i}" aria-label="Fixed cost name">
+      <input type="number" class="fixed-amount border rounded px-2 py-0.5 text-sm w-24 text-right" value="${c.amount}" min="0" data-idx="${i}" aria-label="Fixed cost amount">
+      <button class="del-fixed text-red-400 hover:text-red-600 text-xs" data-idx="${i}" aria-label="Remove fixed cost">✕</button>
+    </div>`).join('');
+  document.getElementById('totalFixed').textContent = fmt(totalFixed());
+
+  list.querySelectorAll('.fixed-name').forEach(el=>{el.addEventListener('change',e=>{sc.fixedCosts[+e.target.dataset.idx].name=e.target.value;save();render();})});
+  list.querySelectorAll('.fixed-amount').forEach(el=>{el.addEventListener('change',e=>{sc.fixedCosts[+e.target.dataset.idx].amount=+e.target.value||0;save();render();})});
+  list.querySelectorAll('.del-fixed').forEach(el=>{el.addEventListener('click',e=>{sc.fixedCosts.splice(+e.target.dataset.idx,1);save();render();})});
+
+  const r = calc();
+  document.getElementById('results').innerHTML = r.cm<=0
+    ? '<p class="text-red-600 font-semibold">Selling price must be greater than variable cost.</p>'
+    : `<div class="grid grid-cols-2 gap-3">
+      ${[
+        ['Contribution Margin',fmtD(r.cm)+' / unit'],
+        ['CM Ratio',(r.cmr*100).toFixed(1)+'%'],
+        ['Break-Even (units)',isFinite(r.bepUnits)?Math.ceil(r.bepUnits).toLocaleString():'∞'],
+        ['Break-Even (revenue)',isFinite(r.bepRev)?fmt(r.bepRev):'∞'],
+        ['Safety Margin',isFinite(r.bepRev)?`at ${(r.bepUnits*1.5).toFixed(0)} units: ${fmt(r.sp*r.bepUnits*1.5-r.fc-r.vc*r.bepUnits*1.5)}`:'N/A']
+      ].map(([l,v])=>`<div class="bg-gray-50 rounded-lg p-3"><div class="text-xs text-gray-500">${escapeHtml(l)}</div><div class="font-bold text-gray-800 mt-0.5">${escapeHtml(String(v))}</div></div>`).join('')}
+    </div>`;
+
+  // Target profit
+  const tp = +document.getElementById('targetProfit').value||0;
+  const unitsForProfit = r.cm>0 ? Math.ceil((r.fc+tp)/r.cm) : Infinity;
+  document.getElementById('targetResult').textContent = isFinite(unitsForProfit)
+    ? `To reach ${fmt(tp)} profit: sell ${unitsForProfit.toLocaleString()} units (revenue: ${fmt(unitsForProfit*r.sp)})`
+    : 'Not achievable at current margins.';
+  document.getElementById('currSym').textContent = curr;
+
+  drawChart(r);
+  renderScenarioSelect();
+  renderProducts();
+  updateWhatIf();
+}
+
+function drawChart(r) {
+  const canvas=document.getElementById('beChart'), ctx=canvas.getContext('2d');
+  const W=800,H=380, PAD={t:20,r:30,b:50,l:80};
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#f9fafb'; ctx.fillRect(0,0,W,H);
+
+  if (!isFinite(r.bepUnits) || r.bepUnits<=0) {
+    ctx.fillStyle='#9ca3af'; ctx.textAlign='center'; ctx.font='16px Inter,sans-serif';
+    ctx.fillText('No break-even: price must exceed variable cost.',W/2,H/2); return;
+  }
+
+  const maxUnits=Math.ceil(r.bepUnits*2.2);
+  const maxY=Math.max(r.sp*maxUnits, r.fc+r.vc*maxUnits)*1.05;
+  const xs=x=>(PAD.l+(x/maxUnits)*(W-PAD.l-PAD.r));
+  const ys=y=>(H-PAD.b-(y/maxY)*(H-PAD.t-PAD.b));
+
+  // Grid
+  ctx.strokeStyle='#e5e7eb'; ctx.lineWidth=1;
+  for(let i=0;i<=5;i++){
+    const y=i/5*maxY; ctx.beginPath();ctx.moveTo(PAD.l,ys(y));ctx.lineTo(W-PAD.r,ys(y));ctx.stroke();
+    ctx.fillStyle='#9ca3af';ctx.textAlign='right';ctx.font='10px Inter,sans-serif';
+    ctx.fillText(curr+Math.round(y/1000)+'k',PAD.l-5,ys(y)+3);
+  }
+  for(let i=0;i<=5;i++){
+    const x=i/5*maxUnits; ctx.beginPath();ctx.moveTo(xs(x),PAD.t);ctx.lineTo(xs(x),H-PAD.b);ctx.stroke();
+    ctx.fillStyle='#9ca3af';ctx.textAlign='center';ctx.font='10px Inter,sans-serif';
+    ctx.fillText(Math.round(x),xs(x),H-PAD.b+14);
+  }
+  ctx.fillStyle='#6b7280';ctx.textAlign='center';ctx.font='11px Inter,sans-serif';
+  ctx.fillText('Units',W/2,H-5);
+
+  // Fixed cost (dashed orange)
+  ctx.strokeStyle='#f97316'; ctx.lineWidth=1.5; ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.moveTo(PAD.l,ys(r.fc));ctx.lineTo(W-PAD.r,ys(r.fc));ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Revenue (blue)
+  ctx.strokeStyle='#3b82f6'; ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(xs(0),ys(0));ctx.lineTo(xs(maxUnits),ys(r.sp*maxUnits));ctx.stroke();
+
+  // Total cost (red)
+  ctx.strokeStyle='#ef4444'; ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(xs(0),ys(r.fc));ctx.lineTo(xs(maxUnits),ys(r.fc+r.vc*maxUnits));ctx.stroke();
+
+  // BEP point
+  const bepY=r.sp*r.bepUnits;
+  ctx.fillStyle='#7c3aed';
+  ctx.beginPath();ctx.arc(xs(r.bepUnits),ys(bepY),7,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='white';ctx.beginPath();ctx.arc(xs(r.bepUnits),ys(bepY),3,0,Math.PI*2);ctx.fill();
+  // BEP label
+  ctx.fillStyle='#374151';ctx.font='bold 11px Inter,sans-serif';ctx.textAlign='left';
+  ctx.fillText(`BEP: ${Math.ceil(r.bepUnits)} units / ${fmt(r.bepRev)}`,xs(r.bepUnits)+10,ys(bepY)-5);
+
+  // Profit zone shade
+  ctx.fillStyle='rgba(34,197,94,0.07)';
+  ctx.beginPath();ctx.moveTo(xs(r.bepUnits),ys(bepY));ctx.lineTo(xs(maxUnits),ys(r.sp*maxUnits));ctx.lineTo(xs(maxUnits),ys(r.fc+r.vc*maxUnits));ctx.closePath();ctx.fill();
+
+  // X axis label
+  ctx.strokeStyle='#374151';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(PAD.l,H-PAD.b);ctx.lineTo(W-PAD.r,H-PAD.b);ctx.stroke();
+}
+
+function updateWhatIf() {
+  const sc=getScenario(), pct=+document.getElementById('priceChangeSlider').value/100;
+  document.getElementById('priceChangeVal').textContent=(pct>=0?'+':'')+Math.round(pct*100);
+  const newPrice=sc.sellPrice*(1+pct);
+  const r2=calc(sc,newPrice);
+  const r0=calc();
+  const change=isFinite(r2.bepUnits)&&isFinite(r0.bepUnits)?Math.ceil(r2.bepUnits)-Math.ceil(r0.bepUnits):null;
+  document.getElementById('whatIfResult').textContent=isFinite(r2.bepUnits)
+    ?`New price: ${fmtD(newPrice)} → BEP: ${Math.ceil(r2.bepUnits).toLocaleString()} units (${change!=null?(change>0?'+':'')+change+' vs current':''}), BEP revenue: ${fmt(r2.bepRev)}`
+    :'Price below variable cost — no break-even.';
+}
+document.getElementById('priceChangeSlider').addEventListener('input',updateWhatIf);
+
+function renderScenarioSelect() {
+  const sel=document.getElementById('scenarioSelect');
+  sel.innerHTML=scenarios.map((s,i)=>`<option value="${i}"${i===activeIdx?' selected':''}>${escapeHtml(s.name)}</option>`).join('');
+}
+document.getElementById('scenarioSelect').addEventListener('change',e=>{activeIdx=+e.target.value;syncFromInputs();render();});
+document.getElementById('newScenarioBtn').addEventListener('click',()=>{
+  if(scenarios.length>=5){alert('Max 5 scenarios');return;}
+  scenarios.push({name:'Scenario '+(scenarios.length+1),fixedCosts:[{name:'Fixed',amount:5000}],varCost:20,sellPrice:50});
+  activeIdx=scenarios.length-1; save(); render();
+});
+document.getElementById('saveScenarioBtn').addEventListener('click',()=>{syncFromInputs();save();const b=document.getElementById('saveScenarioBtn');b.textContent='Saved!';setTimeout(()=>b.textContent='Save',1500);});
+document.getElementById('exportBtn').addEventListener('click',()=>window.print());
+document.getElementById('targetProfit').addEventListener('input',render);
+document.getElementById('currency').addEventListener('change',()=>{curr=document.getElementById('currency').value;render();});
+
+function syncFromInputs() {
+  const sc=getScenario();
+  sc.varCost=+document.getElementById('varCost').value||0;
+  sc.sellPrice=+document.getElementById('sellPrice').value||0;
+}
+['varCost','sellPrice'].forEach(id=>{document.getElementById(id).addEventListener('input',()=>{syncFromInputs();save();render();});});
+document.getElementById('addFixedBtn').addEventListener('click',()=>{getScenario().fixedCosts.push({name:'New Cost',amount:0});save();render();});
+
+function save(){localStorage.setItem('bep-scenarios',JSON.stringify(scenarios));localStorage.setItem('bep-products',JSON.stringify(products));}
+
+function renderProducts() {
+  const tbody=document.getElementById('productTableBody');
+  tbody.innerHTML=products.map((p,i)=>{
+    const cm=p.price-p.var, bepU=cm>0?Math.ceil(p.fixed/cm):Infinity, bepR=cm>0?p.fixed/cm*p.price:Infinity;
+    return `<tr class="${i%2===0?'bg-white':'bg-gray-50'}">
+      <td class="p-2 border"><input class="prod-name w-full text-xs border-b bg-transparent focus:outline-none" value="${escapeHtml(p.name)}" data-idx="${i}" aria-label="Product name"></td>
+      <td class="p-2 border text-right"><input type="number" class="prod-fixed w-20 text-xs border rounded px-1 text-right" value="${p.fixed}" data-idx="${i}" aria-label="Fixed cost"></td>
+      <td class="p-2 border text-right"><input type="number" class="prod-var w-16 text-xs border rounded px-1 text-right" value="${p.var}" data-idx="${i}" aria-label="Variable cost"></td>
+      <td class="p-2 border text-right"><input type="number" class="prod-price w-16 text-xs border rounded px-1 text-right" value="${p.price}" data-idx="${i}" aria-label="Price"></td>
+      <td class="p-2 border text-right text-xs font-semibold ${cm>0?'text-green-600':'text-red-500'}">${fmt(cm)}</td>
+      <td class="p-2 border text-right text-xs">${isFinite(bepU)?bepU.toLocaleString():'∞'}</td>
+      <td class="p-2 border text-right text-xs">${isFinite(bepR)?fmt(bepR):'∞'}</td>
+      <td class="p-2 border text-center"><button class="del-prod text-red-400 hover:text-red-600 text-xs" data-idx="${i}" aria-label="Remove product">✕</button></td>
+    </tr>`;
+  }).join('');
+  tbody.querySelectorAll('.prod-name').forEach(el=>{el.addEventListener('change',e=>{products[+e.target.dataset.idx].name=e.target.value;save();renderProducts();})});
+  tbody.querySelectorAll('.prod-fixed').forEach(el=>{el.addEventListener('change',e=>{products[+e.target.dataset.idx].fixed=+e.target.value||0;save();renderProducts();})});
+  tbody.querySelectorAll('.prod-var').forEach(el=>{el.addEventListener('change',e=>{products[+e.target.dataset.idx].var=+e.target.value||0;save();renderProducts();})});
+  tbody.querySelectorAll('.prod-price').forEach(el=>{el.addEventListener('change',e=>{products[+e.target.dataset.idx].price=+e.target.value||0;save();renderProducts();})});
+  tbody.querySelectorAll('.del-prod').forEach(el=>{el.addEventListener('click',e=>{products.splice(+e.target.dataset.idx,1);save();renderProducts();})});
+}
+document.getElementById('addProductBtn').addEventListener('click',()=>{if(products.length>=5){alert('Max 5 products');return;}products.push({name:'Product '+(products.length+1),fixed:5000,var:15,price:40});save();renderProducts();});
+
+render();
+</script>
+</body>
+</html>
